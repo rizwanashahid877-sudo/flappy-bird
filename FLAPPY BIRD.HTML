@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Flappy Bird - HTML Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #70c5ce;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: Arial, sans-serif;
+    }
+    canvas {
+      background: linear-gradient(#70c5ce, #fff);
+      border: 3px solid #333;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="320" height="480"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    // Game variables
+    let frames = 0;
+    let score = 0;
+    let bestScore = 0;
+    let gameState = 0; // 0 = ready, 1 = playing, 2 = game over
+
+    // Bird
+    const bird = {
+      x: 50,
+      y: 150,
+      radius: 12,
+      gravity: 0.4,
+      jump: 6,
+      velocity: 0,
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFD700";
+        ctx.fill();
+        ctx.strokeStyle = "#333";
+        ctx.stroke();
+      },
+
+      update() {
+        if (gameState === 1) {
+          this.velocity += this.gravity;
+          this.y += this.velocity;
+        }
+
+        // Ground collision
+        if (this.y + this.radius >= canvas.height) {
+          gameState = 2;
+        }
+      },
+
+      flap() {
+        this.velocity = -this.jump;
+      }
+    };
+
+    // Pipes
+    const pipes = {
+      list: [],
+      gap: 120,
+      maxY: -150,
+      width: 40,
+
+      draw() {
+        this.list.forEach(p => {
+          ctx.fillStyle = "#228B22";
+          ctx.fillRect(p.x, p.y, this.width, p.height);
+          ctx.fillRect(p.x, p.y + p.height + this.gap,
+                       this.width, canvas.height);
+        });
+      },
+
+      update() {
+        if (gameState !== 1) return;
+
+        if (frames % 100 === 0) {
+          const height = Math.random() * 150 + 50;
+          this.list.push({
+            x: canvas.width,
+            y: this.maxY,
+            height: height,
+            passed: false
+          });
+        }
+
+        this.list.forEach(p => {
+          p.x -= 2;
+
+          // Collision
+          if (
+            bird.x + bird.radius > p.x &&
+            bird.x - bird.radius < p.x + this.width &&
+            (bird.y - bird.radius < p.y + p.height ||
+             bird.y + bird.radius > p.y + p.height + this.gap)
+          ) {
+            gameState = 2;
+          }
+
+          // Score
+          if (!p.passed && p.x + this.width < bird.x) {
+            p.passed = true;
+            score++;
+            bestScore = Math.max(score, bestScore);
+          }
+        });
+
+        if (this.list.length && this.list[0].x + this.width < 0) {
+          this.list.shift();
+        }
+      },
+
+      reset() {
+        this.list = [];
+      }
+    };
+
+    // Input
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space") handleInput();
+    });
+    canvas.addEventListener("click", handleInput);
+
+    function handleInput() {
+      if (gameState === 0) {
+        gameState = 1;
+      } else if (gameState === 1) {
+        bird.flap();
+      } else if (gameState === 2) {
+        resetGame();
+      }
+    }
+
+    function resetGame() {
+      gameState = 0;
+      score = 0;
+      bird.y = 150;
+      bird.velocity = 0;
+      pipes.reset();
+    }
+
+    // Draw text
+    function drawText() {
+      ctx.fillStyle = "#000";
+      ctx.textAlign = "center";
+
+      if (gameState === 0) {
+        ctx.font = "20px Arial";
+        ctx.fillText("Click or Press Space to Start", canvas.width / 2, 220);
+      }
+      if (gameState === 2) {
+        ctx.font = "20px Arial";
+        ctx.fillText("Game Over", canvas.width / 2, 200);
+        ctx.fillText("Score: " + score, canvas.width / 2, 230);
+        ctx.fillText("Best: " + bestScore, canvas.width / 2, 260);
+        ctx.fillText("Click or Space to Restart", canvas.width / 2, 300);
+      }
+
+      if (gameState === 1) {
+        ctx.font = "18px Arial";
+        ctx.fillText(score, canvas.width / 2, 30);
+      }
+    }
+
+    // Game loop
+    function loop() {
+      frames++;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      bird.update();
+      pipes.update();
+
+      pipes.draw();
+      bird.draw();
+      drawText();
+
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
